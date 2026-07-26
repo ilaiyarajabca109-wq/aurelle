@@ -63,17 +63,10 @@ export default function BlogListingPage() {
             <Navbar />
 
             {/* Header Banner */}
-            <section className="relative pt-32 pb-20 bg-[#FAFAF9] border-b border-[#E5D5B5]/60 text-[#111827] overflow-hidden">
+            <section className="relative pt-24 pb-12 bg-[#FAFAF9] border-b border-[#E5D5B5]/60 text-[#111827] overflow-hidden">
               <div className="absolute top-0 right-0 w-96 h-96 bg-[#FAF3E0] rounded-full blur-3xl pointer-events-none" />
 
               <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10 space-y-6 text-center">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FAF3E0] border border-[#D4AF37]/40 shadow-sm">
-                  <Sparkles size={14} className="text-[#B8860B]" />
-                  <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#856404]">
-                    Official Travel &amp; Highway Blog
-                  </span>
-                </div>
-
                 <h1 className="font-serif text-4xl md:text-6xl font-bold tracking-tight text-[#111827]">
                   Tamil Nadu <span className="text-[#B8860B] italic">Travel Insights</span> &amp; Guides
                 </h1>
@@ -124,7 +117,7 @@ export default function BlogListingPage() {
             </div>
 
             {/* Main Content Area */}
-            <main className="max-w-7xl mx-auto px-6 md:px-12 py-16 space-y-16">
+            <main className="max-w-7xl mx-auto px-6 md:px-12 py-10 space-y-10">
               {loading ? (
                 <div className="text-center py-20">
                   <div className="w-12 h-12 border-4 border-[#B8860B] border-t-transparent rounded-full animate-spin mx-auto mb-4" />

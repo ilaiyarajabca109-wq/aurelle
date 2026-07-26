@@ -27,16 +27,20 @@ if (!global.mongooseCache) {
 }
 
 export async function connectToDatabase(): Promise<typeof mongoose | null> {
-  if (cached.conn) {
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    cached.conn = mongoose;
+    return mongoose;
   }
 
   if (!cached.promise) {
     const opts: mongoose.ConnectOptions = {
-      bufferCommands: false,
-      serverSelectionTimeoutMS: 5000, // Reduce timeout so fallback kicks in quickly
-      connectTimeoutMS: 5000,
-      socketTimeoutMS: 15000,
+      serverSelectionTimeoutMS: 4000, // Short timeout so fallback store activates seamlessly
+      connectTimeoutMS: 4000,
+      socketTimeoutMS: 10000,
       tls: true,
       tlsAllowInvalidCertificates: true,
       tlsAllowInvalidHostnames: true,
@@ -51,7 +55,8 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
         return m;
       })
       .catch((err) => {
-        console.warn("⚠️ MongoDB Cloud Atlas unavailable (IP whitelist or network). Using in-memory fallback store:", err.message);
+        console.warn("⚠️ MongoDB Cloud Atlas unavailable. Using in-memory store:", err.message);
+        cached.promise = null;
         return null;
       });
   }
@@ -63,5 +68,5 @@ export async function connectToDatabase(): Promise<typeof mongoose | null> {
     cached.conn = null;
   }
 
-  return cached.conn;
+  return cached.conn && mongoose.connection.readyState === 1 ? cached.conn : null;
 }

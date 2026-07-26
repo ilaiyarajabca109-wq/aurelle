@@ -160,8 +160,74 @@ export interface MemorySupportTicket {
 }
 
 class MemoryStore {
-  users: MemoryUser[] = [];
-  bookings: MemoryBooking[] = [];
+  bookings: MemoryBooking[] = [
+    {
+      _id: "bk_1001",
+      bookingId: "BK-8901",
+      customerName: "Ramesh Kumar",
+      phone: "+91 98401 22334",
+      email: "ramesh.k@gmail.com",
+      address: "Anna Nagar, Chennai",
+      tripType: "one-way",
+      pickupCity: "Chennai",
+      dropCity: "Madurai",
+      pickupDate: new Date().toISOString().split("T")[0],
+      pickupTime: "10:30",
+      vehicleId: "sedan",
+      vehicleName: "Executive Sedan (Dzire / Etios)",
+      estimatedDistanceKm: 460,
+      totalFare: 6840,
+      status: "Confirmed",
+      driverName: "S. Murugan",
+      driverPhone: "+91 94431 55667",
+      cabNumber: "TN 01 AB 1234",
+      adminNotes: "Customer requested GST bill",
+      createdAt: new Date(Date.now() - 3600000 * 2),
+    },
+    {
+      _id: "bk_1002",
+      bookingId: "BK-8902",
+      customerName: "Priya Sundaram",
+      phone: "+91 97910 88776",
+      email: "priya.s@gmail.com",
+      address: "RS Puram, Coimbatore",
+      tripType: "one-way",
+      pickupCity: "Coimbatore",
+      dropCity: "Ooty",
+      pickupDate: new Date(Date.now() + 86400000).toISOString().split("T")[0],
+      pickupTime: "07:00",
+      vehicleId: "suv",
+      vehicleName: "Premium SUV (Ertiga / Carens)",
+      estimatedDistanceKm: 90,
+      totalFare: 2020,
+      status: "Pending",
+      adminNotes: "Awaiting driver assignment",
+      createdAt: new Date(Date.now() - 3600000 * 1),
+    },
+    {
+      _id: "bk_1003",
+      bookingId: "BK-8903",
+      customerName: "Karthik Raja",
+      phone: "+91 98412 33445",
+      email: "karthik.r@yahoo.com",
+      address: "KK Nagar, Trichy",
+      tripType: "round-trip",
+      pickupCity: "Tiruchirappalli",
+      dropCity: "Thanjavur",
+      pickupDate: new Date().toISOString().split("T")[0],
+      pickupTime: "14:00",
+      vehicleId: "innova",
+      vehicleName: "Luxury Innova Crysta",
+      estimatedDistanceKm: 120,
+      totalFare: 3280,
+      status: "Completed",
+      driverName: "V. Vijay",
+      driverPhone: "+91 94862 11223",
+      cabNumber: "TN 45 CZ 9988",
+      adminNotes: "Completed safely",
+      createdAt: new Date(Date.now() - 3600000 * 24),
+    },
+  ];
   supportTickets: MemorySupportTicket[] = [
     {
       _id: "tk_demo_1001",
@@ -934,7 +1000,7 @@ export interface MemoryDriver {
   createdAt: Date;
 }
 
-if (!(global as any).memoryStore || !(global as any).memoryStore.getTickets || !(global as any).memoryStore.getDrivers || !(global as any).memoryStore.getDriverDocuments) {
+if (!(global as any).memoryStore || !(global as any).memoryStore.bookings || (global as any).memoryStore.bookings.length === 0) {
   (global as any).memoryStore = new MemoryStore();
 }
 export const memoryStore: MemoryStore = (global as any).memoryStore;

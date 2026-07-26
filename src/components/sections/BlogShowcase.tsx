@@ -25,22 +25,15 @@ export const BlogShowcase: React.FC = () => {
   if (!loading && blogs.length === 0) return null;
 
   return (
-    <section id="blogs-section" className="relative w-full py-24 bg-[#FAFAF8] text-[#111827] overflow-hidden border-t border-b border-[#E5D5B5]/40">
+    <section id="blogs-section" className="relative w-full py-12 md:py-16 bg-[#FAFAF8] text-[#111827] overflow-hidden border-t border-b border-[#E5D5B5]/40">
       {/* Decorative background glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-[#B8860B]/5 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10 space-y-16">
+      <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10 space-y-10">
         
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-4 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FAF3E0] border border-[#D4AF37]/40 shadow-sm">
-              <Sparkles size={14} className="text-[#B8860B]" />
-              <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#856404]">
-                SEO & Travel Insights • Tamil Nadu Highways
-              </span>
-            </div>
-
             <h2 className="font-serif text-3xl md:text-5xl font-bold tracking-tight text-[#111827]">
               Latest Travel <span className="text-[#B8860B] italic">&amp; Outstation Guides</span>
             </h2>

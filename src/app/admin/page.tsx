@@ -53,6 +53,11 @@ import {
   Headphones,
   BookOpen,
   FileText,
+  Send,
+  Menu,
+  ExternalLink,
+  Sparkles,
+  User,
 } from "lucide-react";
 
 interface ToastState {
@@ -66,7 +71,26 @@ interface CurrentUser {
   email: string;
   role: string;
   permissions: string[];
+  phone?: string;
+  dob?: string;
+  gender?: string;
+  profilePhoto?: string;
+  profilePic?: string;
 }
+
+const NAV_ITEMS = [
+  { key: "analytics", label: "Dashboard (Analytics)", icon: PieChart },
+  { key: "bookings", label: "Dispatch & Bookings", icon: CalendarCheck },
+  { key: "customers", label: "Customers", icon: Users },
+  { key: "drivers", label: "Driver Roster & Documents", icon: UserCheck },
+  { key: "fleet", label: "Fleet & Pricing", icon: Car },
+  { key: "routes", label: "Routes", icon: RouteIcon },
+  { key: "districts", label: "Districts", icon: MapPin },
+  { key: "support", label: "Support Chat", icon: Headphones },
+  { key: "roles", label: "Roles & RBAC (User & Permission Management)", icon: ShieldCheck },
+  { key: "blogs", label: "Blog & SEO", icon: BookOpen },
+  { key: "cms", label: "CMS & Legal", icon: FileText },
+];
 
 export default function AdminPage() {
   // Authentication & Session States
@@ -97,8 +121,9 @@ export default function AdminPage() {
     setTimeout(() => districtEditRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }, []);
 
-  // Audio Notification Toggle
+  // Audio Notification Toggle & Mobile Navigation State
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const prevPendingCount = useRef<number>(0);
 
   // Core Data states
@@ -106,6 +131,16 @@ export default function AdminPage() {
   const [districts, setDistricts] = useState<any[]>([]);
   const [routes, setRoutes] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
+
+  // Support, Blog, CMS states
+  const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [blogsList, setBlogsList] = useState<any[]>([]);
+  const [cmsItems, setCmsItems] = useState<any[]>([]);
+  const [activeTicket, setActiveTicket] = useState<any | null>(null);
+  const [chatInput, setChatInput] = useState("");
+  const [editingBlog, setEditingBlog] = useState<any | null>(null);
+  const [editingCmsItem, setEditingCmsItem] = useState<any | null>(null);
+  const [cmsActiveTab, setCmsActiveTab] = useState<"faq" | "privacy_policy" | "terms_conditions">("faq");
 
   // RBAC Roles & Users states
   const [rolesList, setRolesList] = useState<any[]>([]);
@@ -155,6 +190,18 @@ export default function AdminPage() {
     bankIfsc: "",
     photo: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&auto=format&fit=crop&q=80",
     totalTripsCompleted: 0,
+  });
+
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileForm, setProfileForm] = useState<any>({
+    name: "",
+    email: "",
+    phone: "",
+    dob: "",
+    gender: "Male",
+    profilePhoto: "",
+    newPassword: "",
+    confirmPassword: "",
   });
 
   const fetchDrivers = useCallback(async () => {
@@ -409,11 +456,136 @@ export default function AdminPage() {
       prevPendingCount.current = currentPending;
 
       setBookings(newBookings);
+
+      const suppRes = await fetch("/api/support");
+      const suppData = await suppRes.json();
+      if (suppData.success) setSupportTickets(suppData.data || []);
+
+      const blogRes = await fetch("/api/blogs?all=true");
+      const blogData = await blogRes.json();
+      if (blogData.success) setBlogsList(blogData.data || []);
+
+      const cmsRes = await fetch("/api/cms");
+      const cmsData = await cmsRes.json();
+      if (cmsData.success) setCmsItems(cmsData.data || []);
     } catch (err: any) {
       console.error("Error fetching data:", err);
       setDbStatus("Offline Mode");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Support Ticket Actions
+  const handleSendSupportMessage = async (ticketId: string) => {
+    if (!chatInput.trim()) return;
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add_message",
+          ticketId,
+          text: chatInput,
+          sender: "admin",
+          senderName: currentUser?.name || "Aurelle Support Desk",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setChatInput("");
+        if (data.data) {
+          setActiveTicket(data.data);
+          setSupportTickets((prev) => prev.map((t) => (t.ticketId === ticketId ? data.data : t)));
+        }
+        showToast("Message sent to customer!", "success");
+      }
+    } catch (e: any) {
+      showToast(e.message || "Failed to send message", "error");
+    }
+  };
+
+  const handleUpdateTicketStatus = async (ticketId: string, status: string) => {
+    try {
+      const res = await fetch("/api/support", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticketId, status }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (activeTicket?.ticketId === ticketId) {
+          setActiveTicket({ ...activeTicket, status });
+        }
+        setSupportTickets((prev) => prev.map((t) => (t.ticketId === ticketId ? { ...t, status } : t)));
+        showToast(`Ticket status updated to ${status}`, "info");
+      }
+    } catch (e: any) {
+      showToast(e.message || "Failed to update ticket", "error");
+    }
+  };
+
+  // Blog Actions
+  const handleSaveBlog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBlog) return;
+    try {
+      const res = await fetch("/api/blogs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingBlog),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(editingBlog._id ? "Blog post updated!" : "New blog post published!", "success");
+        setEditingBlog(null);
+        const blogRes = await fetch("/api/blogs?all=true");
+        const blogData = await blogRes.json();
+        if (blogData.success) setBlogsList(blogData.data || []);
+      } else {
+        showToast(data.error || "Failed to save blog post", "error");
+      }
+    } catch (e: any) {
+      showToast(e.message || "Error saving blog post", "error");
+    }
+  };
+
+  // CMS Actions
+  const handleSaveCmsItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCmsItem) return;
+    try {
+      const res = await fetch("/api/cms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingCmsItem),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("CMS content saved successfully!", "success");
+        setEditingCmsItem(null);
+        const cmsRes = await fetch("/api/cms");
+        const cmsData = await cmsRes.json();
+        if (cmsData.success) setCmsItems(cmsData.data || []);
+      } else {
+        showToast(data.error || "Failed to save CMS content", "error");
+      }
+    } catch (e: any) {
+      showToast(e.message || "Error saving CMS content", "error");
+    }
+  };
+
+  const handleDeleteCmsItem = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this CMS item?")) return;
+    try {
+      const res = await fetch(`/api/cms?id=${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        showToast("CMS item deleted.", "info");
+        setCmsItems((prev) => prev.filter((i) => i._id !== id && i.id !== id));
+      }
+    } catch (e: any) {
+      showToast(e.message || "Error deleting CMS item", "error");
     }
   };
 
@@ -683,6 +855,52 @@ export default function AdminPage() {
     }
   };
 
+  const openProfileEditor = () => {
+    if (!currentUser) return;
+    setProfileForm({
+      name: currentUser.name || "",
+      email: currentUser.email || "ilaiyaraja.dt@gmail.com",
+      phone: currentUser.phone || "+91 9876543210",
+      dob: currentUser.dob || "2002-05-15",
+      gender: currentUser.gender || "Male",
+      profilePhoto: currentUser.profilePhoto || currentUser.profilePic || "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setShowProfileModal(true);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userToken) return;
+
+    if (profileForm.newPassword && profileForm.newPassword !== profileForm.confirmPassword) {
+      showToast("Passwords do not match!", "error");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${userToken}`,
+        },
+        body: JSON.stringify(profileForm),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setCurrentUser((prev: any) => ({ ...prev, ...data.user }));
+        showToast("Admin Profile updated successfully!", "success");
+        setShowProfileModal(false);
+      } else {
+        showToast(data.error || "Failed to update profile", "error");
+      }
+    } catch (err: any) {
+      showToast(err.message || "Error saving profile", "error");
+    }
+  };
+
   // Analytics Calculations
   const totalRevenue = bookings.reduce((sum, b) => sum + (b.totalFare || 0), 0);
   const pendingCount = bookings.filter((b) => b.status === "Pending").length;
@@ -788,17 +1006,29 @@ export default function AdminPage() {
 
           {/* Quick Super Admin Preset Helper */}
           <div className="pt-4 border-t border-slate-800 text-center space-y-2">
-            <span className="text-[10px] text-slate-400 block">Super Admin Credentials Preset</span>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginEmail("ilaiyaraja.dt@gmail.com");
-                setLoginPassword("Iraja2002@");
-              }}
-              className="text-[11px] font-mono font-bold text-amber-400 hover:underline bg-slate-950 px-3 py-1.5 rounded-lg border border-amber-500/30 inline-block"
-            >
-              ilaiyaraja.dt@gmail.com (Super Admin)
-            </button>
+            <span className="text-[10px] text-slate-400 block">Super Admin Quick Presets</span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginEmail("ilaiyaraja.dt@gmail.com");
+                  setLoginPassword("Iraja2002@");
+                }}
+                className="text-[11px] font-mono font-bold text-amber-400 hover:underline bg-slate-950 px-3 py-1.5 rounded-lg border border-amber-500/30 inline-block"
+              >
+                ilaiyaraja.dt@gmail.com (Super Admin)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginEmail("admin@aurellecabs.com");
+                  setLoginPassword("admin123");
+                }}
+                className="text-[11px] font-mono font-bold text-emerald-400 hover:underline bg-slate-950 px-3 py-1.5 rounded-lg border border-emerald-500/30 inline-block"
+              >
+                admin@aurellecabs.com (Default Admin)
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -806,7 +1036,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-slate-100 font-sans relative pb-16">
+    <div className="min-h-screen bg-[#0B0F19] text-slate-100 font-sans flex flex-col lg:flex-row relative">
       
       {/* Toast Notification Banner */}
       {toast && (
@@ -834,236 +1064,193 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Top Header Bar */}
-      <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-6 py-4 sticky top-0 z-30 shadow-lg">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20">
-              <Server size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif text-xl font-bold text-white tracking-wide">AURELLE CABS</h1>
-                <span className="text-[9px] uppercase font-bold tracking-wider bg-amber-500/20 border border-amber-500/40 text-amber-400 px-2 py-0.5 rounded font-mono">
-                  ADVANCED ANALYTICS &amp; CONTROL DESK
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>{dbStatus}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Logged In User Profile Badge */}
-            <div className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs">
-              <div className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-[10px]">
-                {currentUser.name.charAt(0)}
+      {/* LEFT SIDEBAR NAVIGATION (navleftsidebar) */}
+      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-slate-900/95 backdrop-blur-xl border-r border-slate-800 flex flex-col justify-between transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static shrink-0 ${
+        mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
+      }`}>
+        {/* Brand & Control Desk Header */}
+        <div className="p-5 border-b border-slate-800/80">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20">
+                <Server size={20} />
               </div>
               <div>
-                <span className="font-bold text-white block text-[11px] leading-none">{currentUser.name}</span>
-                <span className="text-[9px] text-amber-400 uppercase font-mono">{currentUser.role}</span>
+                <h1 className="font-serif text-lg font-bold text-white tracking-wide leading-tight">AURELLE CABS</h1>
+                <p className="text-[10px] uppercase font-mono font-bold text-amber-400">ADMIN CONTROL DESK</p>
               </div>
             </div>
-
-            {/* Audio Ring Chime Toggle */}
-            <button
-              onClick={() => {
-                setSoundEnabled(!soundEnabled);
-                if (!soundEnabled) playRingSound();
-              }}
-              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border ${
-                soundEnabled
-                  ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400"
-                  : "bg-slate-800 border-slate-700 text-slate-400"
-              }`}
-            >
-              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              <span>{soundEnabled ? "Ring Sound ON" : "Sound Muted"}</span>
+            <button onClick={() => setMobileSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white p-1">
+              <X size={20} />
             </button>
+          </div>
 
+          <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-400">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span>{dbStatus}</span>
+            </span>
             <button
               onClick={fetchAllData}
               disabled={loading}
-              className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+              className="text-amber-400 hover:underline text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin text-amber-400" : ""} />
-              <span>Refresh Data</span>
-            </button>
-
-            {/* Logout Button */}
-            <button
-              onClick={handleLogout}
-              className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <LogOut size={14} />
-              <span>Logout</span>
+              <RefreshCw size={11} className={loading ? "animate-spin" : ""} /> Sync
             </button>
           </div>
-
         </div>
-      </header>
 
-      {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-6 pt-6 space-y-6">
+        {/* Navigation Links */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 custom-scrollbar">
+          {NAV_ITEMS.map((item) => {
+            if (!hasAccess(item.key) && currentUser?.role !== "super_admin") return null;
+            const isActive = activeTab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => {
+                  setActiveTab(item.key);
+                  setMobileSidebarOpen(false);
+                  if (item.key === "roles") fetchRolesAndUsers();
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs transition-all cursor-pointer ${
+                  isActive
+                    ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-bold shadow-lg shadow-amber-500/20 scale-[1.01]"
+                    : "bg-slate-950/40 text-slate-300 hover:text-white hover:bg-slate-800/80 border border-slate-800/60 font-semibold"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0 pr-2">
+                  <item.icon size={17} className={`shrink-0 ${isActive ? "text-slate-950" : "text-amber-400/90"}`} />
+                  <span className="truncate text-left">{item.label}</span>
+                </div>
 
-        {/* Dynamic Permission Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-slate-800">
-          
-          {(hasAccess("analytics") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("analytics")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "analytics"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <PieChart size={15} /> Analytics
-            </button>
-          )}
+                {item.key === "bookings" && pendingCount > 0 && (
+                  <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                    isActive ? "bg-slate-950 text-amber-400" : "bg-amber-400 text-slate-950 animate-bounce"
+                  }`}>
+                    {pendingCount}
+                  </span>
+                )}
 
-          {(hasAccess("bookings") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("bookings")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer relative ${
-                activeTab === "bookings"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <CalendarCheck size={15} /> Dispatch &amp; Bookings
-              {pendingCount > 0 && (
-                <span className="bg-amber-400 text-slate-950 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full animate-bounce">
-                  {pendingCount}
-                </span>
-              )}
-            </button>
-          )}
-
-          {(hasAccess("drivers") || hasAccess("fleet") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("drivers")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "drivers"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-amber-400 hover:text-amber-300 border border-amber-500/30"
-              }`}
-            >
-              <UserCheck size={15} /> Driver Roster &amp; Docs
-            </button>
-          )}
-
-          {(hasAccess("fleet") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("fleet")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "fleet"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <Car size={15} /> Fleet &amp; Pricing
-            </button>
-          )}
-
-          {(hasAccess("customers") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("customers")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "customers"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <Users size={15} /> Customers
-            </button>
-          )}
-
-          {(hasAccess("districts") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("districts")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "districts"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <MapPin size={15} /> Districts
-            </button>
-          )}
-
-          {(hasAccess("routes") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("routes")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "routes"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <RouteIcon size={15} /> Routes
-            </button>
-          )}
-
-          {(hasAccess("support") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("support")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "support"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <Headphones size={15} /> Support Chat
-            </button>
-          )}
-
-          {(hasAccess("blogs") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("blogs")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "blogs"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <BookOpen size={15} /> Blog &amp; SEO
-            </button>
-          )}
-
-          {(hasAccess("cms") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => setActiveTab("cms")}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "cms"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
-              }`}
-            >
-              <FileText size={15} /> CMS &amp; Legal
-            </button>
-          )}
-
-          {(hasAccess("roles") || currentUser?.role === "super_admin") && (
-            <button
-              onClick={() => {
-                setActiveTab("roles");
-                fetchRolesAndUsers();
-              }}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-                activeTab === "roles"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900 text-amber-400 hover:text-amber-300 border border-amber-500/30"
-              }`}
-            >
-              <ShieldCheck size={15} /> Roles &amp; RBAC
-            </button>
-          )}
-
+                {item.key === "support" && supportTickets.filter(t => t.status === "Open").length > 0 && (
+                  <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                    isActive ? "bg-slate-950 text-amber-400" : "bg-blue-500 text-white"
+                  }`}>
+                    {supportTickets.filter(t => t.status === "Open").length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        {/* Sidebar Footer: System Chime & Status Controls */}
+        <div className="p-4 border-t border-slate-800 bg-slate-950/90 space-y-2">
+          <button
+            onClick={() => {
+              setSoundEnabled(!soundEnabled);
+              if (!soundEnabled) playRingSound();
+            }}
+            className={`w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold transition-all text-xs border cursor-pointer ${
+              soundEnabled
+                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-400"
+                : "bg-slate-800 border-slate-700 text-slate-400"
+            }`}
+          >
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            <span>{soundEnabled ? "Ring Sound ON" : "Sound Muted"}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Overlay Back-drop */}
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
+      {/* MAIN CONTENT COLUMN */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+        {/* Top Header Bar for Mobile Toggle, Active Screen & Top Right User Profile Badge */}
+        <header className="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-6 py-3.5 sticky top-0 z-20 shadow-md flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileSidebarOpen(true)}
+              className="lg:hidden bg-slate-800 hover:bg-slate-700 text-white p-2 rounded-xl border border-slate-700 cursor-pointer"
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <h2 className="font-serif text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                {activeTab === "analytics" && "Dashboard (Analytics)"}
+                {activeTab === "bookings" && "Dispatch & Bookings Desk"}
+                {activeTab === "customers" && "Customer Directory & Rider Roster"}
+                {activeTab === "drivers" && "Driver Roster & Document Center"}
+                {activeTab === "fleet" && "Fleet & Vehicle Pricing Manager"}
+                {activeTab === "routes" && "Popular Outstation Routes"}
+                {activeTab === "districts" && "District & Destination Manager"}
+                {activeTab === "support" && "Customer Support Chat Desk"}
+                {activeTab === "roles" && "Roles & RBAC Access Management"}
+                {activeTab === "blogs" && "Blog & SEO Knowledge Base"}
+                {activeTab === "cms" && "CMS & Legal Policy Manager"}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={fetchAllData}
+              disabled={loading}
+              className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <RefreshCw size={13} className={loading ? "animate-spin text-amber-400" : ""} />
+              <span className="hidden sm:inline">Refresh Data</span>
+            </button>
+
+            {/* TOP RIGHT CORNER: USER PROFILE CARD & MODAL TRIGGER */}
+            <div className="flex items-center gap-2 border-l border-slate-800 pl-3">
+              <button
+                onClick={() => openProfileEditor()}
+                className="flex items-center gap-2 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 px-3 py-1.5 rounded-2xl transition-all cursor-pointer group"
+                title="Click to Edit Admin Profile Settings"
+              >
+                {currentUser.profilePhoto || currentUser.profilePic ? (
+                  <img
+                    src={currentUser.profilePhoto || currentUser.profilePic}
+                    alt={currentUser.name}
+                    className="w-7 h-7 rounded-xl object-cover border border-amber-500/40 shrink-0"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-extrabold flex items-center justify-center text-xs shrink-0 shadow-md shadow-amber-500/20">
+                    {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : "A"}
+                  </div>
+                )}
+                <div className="text-left hidden md:block min-w-0 pr-1">
+                  <span className="font-bold text-white text-xs block truncate leading-tight group-hover:text-amber-400">
+                    {currentUser.name}
+                  </span>
+                  <span className="text-[9px] text-amber-400 uppercase font-mono font-bold tracking-wider block">
+                    {currentUser.role === "super_admin" ? "Super Admin" : currentUser.role}
+                  </span>
+                </div>
+                <User size={13} className="text-slate-400 group-hover:text-amber-400 shrink-0" />
+              </button>
+
+              <button
+                onClick={handleLogout}
+                title="Logout System"
+                className="text-slate-400 hover:text-red-400 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 transition-colors shrink-0 cursor-pointer"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main className="p-6 max-w-7xl w-full mx-auto space-y-6 flex-1">
 
         {/* TAB 1: ANALYTICAL DASHBOARD */}
         {activeTab === "analytics" && hasAccess("analytics") && (
@@ -1841,13 +2028,15 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* TAB 4: DISTRICT DESTINATIONS & POPULAR PLACES */}
+                {/* TAB 4: DISTRICTS & LANDMARK DESTINATIONS MANAGER */}
         {activeTab === "districts" && (hasAccess("districts") || currentUser?.role === "super_admin") && (
-          <div className="space-y-8 animate-fade-in">
-            <div className="flex items-center justify-between">
+          <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="font-serif text-2xl font-bold text-white">Districts &amp; Landmark Destinations Manager</h2>
-                <p className="text-xs text-slate-400">Manage landmark destinations and popular places across districts.</p>
+                <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
+                  <MapPin className="text-amber-400" size={24} /> Districts &amp; Travel Blog Destinations Manager
+                </h2>
+                <p className="text-xs text-slate-400">Manage 38 district travel blogs, cover photos, popular tourist places, descriptions, and Google SEO keywords.</p>
               </div>
               <button
                 onClick={() =>
@@ -1855,107 +2044,322 @@ export default function AdminPage() {
                     id: `dist-${Date.now().toString().slice(-4)}`,
                     name: "",
                     region: "North Tamil Nadu",
-                    tagline: "Iconic Destination",
-                    famousFor: "Historic Landmarks",
+                    tagline: "Iconic Destination & Outstation Hub",
+                    famousFor: "Historical landmarks, spiritual temples, and scenic travel spots.",
                     landmarkName: "",
                     heroImage: "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=800&q=80",
+                    seoKeywords: ["outstation cab", "one way taxi"],
                     popularPlaces: [],
                   })
                 }
-                className="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-md"
+                className="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer shrink-0"
               >
-                <Plus size={16} /> Add New District
+                <Plus size={16} /> Create New District Blog
               </button>
             </div>
 
-            {/* District Form */}
+            {/* Rich District Travel Blog & SEO Form */}
             {editingDistrict && (
               <form
                 ref={districtEditRef}
                 onSubmit={handleSaveDistrict}
-                className="bg-slate-900 border border-amber-500/40 rounded-3xl p-6 space-y-5 shadow-2xl"
+                className="bg-slate-900 border border-amber-500/40 rounded-3xl p-6 space-y-6 shadow-2xl animate-fade-in"
               >
                 <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-                  <h3 className="font-serif text-lg font-bold text-white">
-                    {editingDistrict._id ? `Edit ${editingDistrict.name} District` : "Create New District Destination"}
+                  <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                    <Sparkles className="text-amber-400" size={18} />
+                    {editingDistrict._id || editingDistrict.id ? `Edit ${editingDistrict.name} District Travel Blog` : "Create New District Destination Blog"}
                   </h3>
-                  <button type="button" onClick={() => setEditingDistrict(null)} className="text-slate-400 hover:text-white">
+                  <button type="button" onClick={() => setEditingDistrict(null)} className="text-slate-400 hover:text-white p-1">
                     <X size={18} />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">District Name</label>
-                    <input
-                      type="text"
-                      value={editingDistrict.name || ""}
-                      onChange={(e) => setEditingDistrict({ ...editingDistrict, name: e.target.value })}
-                      placeholder="e.g. Madurai"
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
-                      required
-                    />
-                  </div>
+                {/* Section 1: Basic Information */}
+                <div className="space-y-3">
+                  <h4 className="text-xs uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+                    <Landmark size={14} /> 1. District Profile &amp; Hero Cover Header
+                  </h4>
 
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Region Zone</label>
-                    <select
-                      value={editingDistrict.region || "South Tamil Nadu"}
-                      onChange={(e) => setEditingDistrict({ ...editingDistrict, region: e.target.value })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
-                    >
-                      <option value="North Tamil Nadu">North Tamil Nadu</option>
-                      <option value="South Tamil Nadu">South Tamil Nadu</option>
-                      <option value="Central Tamil Nadu">Central Tamil Nadu</option>
-                      <option value="Western Tamil Nadu">Western Tamil Nadu</option>
-                      <option value="Coastal / Delta">Coastal / Delta</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Main Iconic Landmark</label>
-                    <input
-                      type="text"
-                      value={editingDistrict.landmarkName || ""}
-                      onChange={(e) => setEditingDistrict({ ...editingDistrict, landmarkName: e.target.value })}
-                      placeholder="e.g. Meenakshi Amman Temple"
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-amber-300 font-bold outline-none focus:border-amber-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Upload Landmark Hero Image */}
-                <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400">Landmark Photo</span>
-                    <label className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5">
-                      <Upload size={14} /> Upload Landmark Photo
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">District Name *</label>
                       <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleFileUpload(e, (base64) =>
-                            setEditingDistrict({ ...editingDistrict, heroImage: base64 })
-                          )
-                        }
+                        type="text"
+                        value={editingDistrict.name || ""}
+                        onChange={(e) => setEditingDistrict({ ...editingDistrict, name: e.target.value })}
+                        placeholder="e.g. Tiruvannamalai, Madurai"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 font-bold"
+                        required
                       />
-                    </label>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Region Zone *</label>
+                      <select
+                        value={editingDistrict.region || "South Tamil Nadu"}
+                        onChange={(e) => setEditingDistrict({ ...editingDistrict, region: e.target.value })}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                      >
+                        <option value="Northern Pilgrimage">Northern Pilgrimage</option>
+                        <option value="North Tamil Nadu">North Tamil Nadu</option>
+                        <option value="South Tamil Nadu">South Tamil Nadu</option>
+                        <option value="Southern Region">Southern Region</option>
+                        <option value="Central Tamil Nadu">Central Tamil Nadu</option>
+                        <option value="Western Tamil Nadu">Western Tamil Nadu</option>
+                        <option value="Kongu Nadu">Kongu Nadu</option>
+                        <option value="Western Ghats">Western Ghats</option>
+                        <option value="Coastal / Delta">Coastal / Delta</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Main Iconic Landmark *</label>
+                      <input
+                        type="text"
+                        value={editingDistrict.landmarkName || ""}
+                        onChange={(e) => setEditingDistrict({ ...editingDistrict, landmarkName: e.target.value })}
+                        placeholder="e.g. Arulmigu Annamalaiyar Temple Gopuram"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-amber-300 font-bold outline-none focus:border-amber-500"
+                        required
+                      />
+                    </div>
                   </div>
 
-                  {editingDistrict.heroImage && (
-                    <div className="flex items-center gap-4 bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                      <img src={editingDistrict.heroImage} alt="" className="w-24 h-16 object-cover rounded-xl border border-amber-500/30" />
-                      <div className="text-xs space-y-1">
-                        <span className="text-emerald-400 font-semibold block">Photo Preview</span>
-                        <span className="text-[10px] text-slate-400 block">Uploaded hero landmark image</span>
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Catchy Tagline / Blog Subtitle *</label>
+                    <input
+                      type="text"
+                      value={editingDistrict.tagline || ""}
+                      onChange={(e) => setEditingDistrict({ ...editingDistrict, tagline: e.target.value })}
+                      placeholder="e.g. Holy Mountain of Agni &amp; Spiritual Capital"
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Editorial Heritage Overview / What Makes it Famous *</label>
+                    <textarea
+                      rows={3}
+                      value={editingDistrict.famousFor || ""}
+                      onChange={(e) => setEditingDistrict({ ...editingDistrict, famousFor: e.target.value })}
+                      placeholder="Full editorial blog introduction about heritage, culture, temple history..."
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none focus:border-amber-500 resize-none font-sans"
+                      required
+                    />
+                  </div>
+
+                  {/* Upload Hero Image */}
+                  <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <span className="text-xs font-bold text-white block">District Cover Image (Hero Image)</span>
+                        <span className="text-[10px] text-slate-400 block">Displayed as hero background banner on customer district blog page</span>
                       </div>
+                      <label className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0">
+                        <Upload size={14} /> Upload Cover Photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleFileUpload(e, (base64) =>
+                              setEditingDistrict({ ...editingDistrict, heroImage: base64 })
+                            )
+                          }
+                        />
+                      </label>
                     </div>
-                  )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                      <input
+                        type="text"
+                        value={editingDistrict.heroImage || ""}
+                        onChange={(e) => setEditingDistrict({ ...editingDistrict, heroImage: e.target.value })}
+                        placeholder="Image URL: https://images.unsplash.com/..."
+                        className="sm:col-span-8 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 outline-none focus:border-amber-500"
+                      />
+                      {editingDistrict.heroImage && (
+                        <div className="sm:col-span-4 h-16 w-full rounded-xl overflow-hidden bg-slate-900 border border-amber-500/30">
+                          <img src={editingDistrict.heroImage} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-2">
+                {/* Section 2: Google SEO Keywords Manager */}
+                <div className="space-y-3 pt-3 border-t border-slate-800">
+                  <h4 className="text-xs uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+                    <Tag size={14} /> 2. Google SEO Search Keywords (Comma Separated)
+                  </h4>
+                  <p className="text-[11px] text-slate-400">These search keywords are embedded into meta tags &amp; JSON-LD schemas so Google search crawlers rank this website when users search for cabs or travel guides.</p>
+                  
+                  <input
+                    type="text"
+                    value={
+                      Array.isArray(editingDistrict.seoKeywords)
+                        ? editingDistrict.seoKeywords.join(", ")
+                        : editingDistrict.seoKeywords || ""
+                    }
+                    onChange={(e) => setEditingDistrict({ ...editingDistrict, seoKeywords: e.target.value })}
+                    placeholder="e.g. Tiruvannamalai outstation cab, Chennai to Tiruvannamalai taxi, Girivalam drop taxi fare"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-amber-300 font-mono outline-none focus:border-amber-500"
+                  />
+                  
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Array.isArray(editingDistrict.seoKeywords)
+                      ? editingDistrict.seoKeywords
+                      : (editingDistrict.seoKeywords || "").split(",")
+                    )
+                      .filter(Boolean)
+                      .map((kw: string, i: number) => (
+                        <span key={i} className="text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full font-mono">
+                          🔍 {kw.trim()}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+
+                {/* Section 3: Popular Tourist Places List Manager */}
+                <div className="space-y-4 pt-4 border-t border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+                        <Compass size={14} /> 3. Popular Tourist Places &amp; Landmark Attractions ({editingDistrict.popularPlaces?.length || 0} Spots)
+                      </h4>
+                      <p className="text-[11px] text-slate-400">Configure tourist places with spot photos, descriptions, and keywords for the rider blog page.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const currentPlaces = Array.isArray(editingDistrict.popularPlaces)
+                          ? [...editingDistrict.popularPlaces]
+                          : [];
+                        currentPlaces.push({
+                          name: `Tourist Spot #${currentPlaces.length + 1}`,
+                          description: "Detailed description of this iconic tourist destination...",
+                          images: ["https://images.unsplash.com/photo-1600100397608-f090742f4955?auto=format&fit=crop&w=800&q=80"],
+                          keywords: ["tourist spot", "travel guide"],
+                        });
+                        setEditingDistrict({ ...editingDistrict, popularPlaces: currentPlaces });
+                      }}
+                      className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <Plus size={14} /> Add Popular Place
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {(editingDistrict.popularPlaces || []).map((place: any, pIdx: number) => {
+                      const placeObj = typeof place === "string"
+                        ? { name: place, description: "", images: [], keywords: [] }
+                        : place;
+
+                      return (
+                        <div key={pIdx} className="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3 relative">
+                          <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span className="font-serif font-bold text-xs text-amber-400 flex items-center gap-1.5">
+                              <span>Spot #{pIdx + 1}:</span>
+                              <input
+                                type="text"
+                                value={placeObj.name || ""}
+                                onChange={(e) => {
+                                  const updated = [...editingDistrict.popularPlaces];
+                                  updated[pIdx] = { ...placeObj, name: e.target.value };
+                                  setEditingDistrict({ ...editingDistrict, popularPlaces: updated });
+                                }}
+                                placeholder="Place Name (e.g. Arulmigu Annamalaiyar Temple)"
+                                className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white outline-none focus:border-amber-500 font-bold"
+                              />
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = editingDistrict.popularPlaces.filter((_: any, idx: number) => idx !== pIdx);
+                                setEditingDistrict({ ...editingDistrict, popularPlaces: updated });
+                              }}
+                              className="text-red-400 hover:text-red-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 size={13} /> Remove
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Spot Travel Guide / Description</label>
+                              <textarea
+                                rows={2}
+                                value={placeObj.description || ""}
+                                onChange={(e) => {
+                                  const updated = [...editingDistrict.popularPlaces];
+                                  updated[pIdx] = { ...placeObj, description: e.target.value };
+                                  setEditingDistrict({ ...editingDistrict, popularPlaces: updated });
+                                }}
+                                placeholder="Detailed travel blog explanation for this attraction..."
+                                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 outline-none focus:border-amber-500 resize-none font-sans"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Spot Image URL</label>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={Array.isArray(placeObj.images) ? placeObj.images[0] || "" : placeObj.images || ""}
+                                  onChange={(e) => {
+                                    const updated = [...editingDistrict.popularPlaces];
+                                    updated[pIdx] = { ...placeObj, images: [e.target.value] };
+                                    setEditingDistrict({ ...editingDistrict, popularPlaces: updated });
+                                  }}
+                                  placeholder="Photo URL: https://images.unsplash.com/..."
+                                  className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 outline-none focus:border-amber-500"
+                                />
+                                <label className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1 shrink-0">
+                                  <Upload size={13} /> Upload
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) =>
+                                      handleFileUpload(e, (base64) => {
+                                        const updated = [...editingDistrict.popularPlaces];
+                                        updated[pIdx] = { ...placeObj, images: [base64] };
+                                        setEditingDistrict({ ...editingDistrict, popularPlaces: updated });
+                                      })
+                                    }
+                                  />
+                                </label>
+                              </div>
+
+                              {/* Spot Image Live Preview */}
+                              {(Array.isArray(placeObj.images) ? placeObj.images[0] : placeObj.images) && (
+                                <div className="mt-2.5 flex items-center gap-3 bg-slate-900 p-2.5 rounded-xl border border-amber-500/30 animate-fade-in">
+                                  <img
+                                    src={Array.isArray(placeObj.images) ? placeObj.images[0] : placeObj.images}
+                                    alt={placeObj.name}
+                                    className="w-20 h-14 object-cover rounded-lg border border-amber-500/40 shrink-0"
+                                  />
+                                  <div className="text-[11px] space-y-0.5 min-w-0">
+                                    <span className="text-emerald-400 font-bold block flex items-center gap-1">
+                                      <CheckCircle2 size={12} /> Spot Photo Preview Active
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 block truncate">
+                                      Ready for Customer Blog Page
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
                   <button
                     type="button"
                     onClick={() => setEditingDistrict(null)}
@@ -1965,51 +2369,74 @@ export default function AdminPage() {
                   </button>
                   <button
                     type="submit"
-                    className="bg-amber-500 text-slate-950 font-bold px-5 py-2 rounded-xl text-xs flex items-center gap-1.5"
+                    className="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
                   >
-                    <Save size={14} /> Save District Details
+                    <Save size={15} /> Save District Travel Blog &amp; SEO
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Districts List Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {districts.map((d) => (
-                <div key={d.id || d._id} className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between">
-                  <div className="relative h-32 w-full">
+                <div key={d.id || d._id} className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden flex flex-col justify-between shadow-xl hover:border-amber-500/40 transition-colors">
+                  <div className="relative h-44 w-full bg-slate-950">
                     <img src={d.heroImage} alt={d.landmarkName} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent" />
-                    <span className="absolute top-2 left-2 bg-slate-950/80 backdrop-blur-md px-2 py-0.5 rounded text-[8px] font-bold text-amber-400 border border-amber-500/30">
-                      {d.region}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
+                    
+                    <span className="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-xl text-[9px] font-bold text-amber-400 border border-amber-500/30">
+                      📍 {d.region}
                     </span>
-                    <div className="absolute bottom-2 left-3 right-3 text-white">
-                      <h4 className="font-serif font-bold text-base">{d.name}</h4>
-                      <p className="text-[10px] text-amber-300 font-semibold truncate">🏛️ {d.landmarkName}</p>
+
+                    <div className="absolute bottom-3 left-4 right-4 text-white">
+                      <h4 className="font-serif font-bold text-lg leading-tight">{d.name}</h4>
+                      <p className="text-xs text-amber-300 font-semibold truncate mt-0.5">🏛️ {d.landmarkName}</p>
                     </div>
                   </div>
 
-                  <div className="p-3 text-xs space-y-2">
-                    <div className="flex flex-wrap gap-1">
-                      {(d.popularPlaces || []).slice(0, 4).map((p: any, i: number) => (
-                        <span key={i} className="text-[9px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700">
-                          {typeof p === "string" ? p : p.name}
-                        </span>
-                      ))}
+                  <div className="p-4 text-xs space-y-3 flex-1 flex flex-col justify-between">
+                    <p className="text-slate-300 text-xs line-clamp-2 leading-relaxed">{d.famousFor}</p>
+
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      <div className="flex justify-between text-[10px] text-slate-400">
+                        <span>Popular Tourist Spots:</span>
+                        <span className="font-bold text-amber-400">{d.popularPlaces?.length || 0} Places</span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {(d.popularPlaces || []).slice(0, 3).map((p: any, i: number) => (
+                          <span key={i} className="text-[9px] bg-slate-950 text-slate-300 px-2 py-0.5 rounded-lg border border-slate-800">
+                            {typeof p === "string" ? p : p.name}
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                      <button
-                        onClick={() => openDistrictEdit(d)}
-                        className="bg-slate-800 text-amber-400 px-2.5 py-1 rounded text-[10px] font-bold hover:bg-slate-700"
+                    <div className="flex justify-between items-center pt-3 border-t border-slate-800">
+                      <a
+                        href={`/district/${d.id || d._id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] font-bold text-amber-400 hover:underline flex items-center gap-1"
                       >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDeleteDistrict(d.id || d._id)}
-                        className="bg-red-500/10 text-red-400 px-2.5 py-1 rounded text-[10px] font-bold hover:bg-red-500/20"
-                      >
-                        Delete
-                      </button>
+                        <ExternalLink size={12} /> View Customer Blog Page
+                      </a>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openDistrictEdit(d)}
+                          className="bg-slate-800 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-700 cursor-pointer"
+                        >
+                          Edit Blog &amp; SEO
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDistrict(d.id || d._id)}
+                          className="bg-red-500/10 text-red-400 px-2.5 py-1.5 rounded-xl text-xs font-bold hover:bg-red-500/20 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2017,9 +2444,8 @@ export default function AdminPage() {
             </div>
           </div>
         )}
-
         {/* TAB 5: TRAVEL ROUTES */}
-        {activeTab === "routes" && hasAccess("routes") && (
+        {activeTab === "routes" && (hasAccess("routes") || currentUser?.role === "super_admin") && (
           <div className="space-y-6 animate-fade-in">
             <h2 className="font-serif text-2xl font-bold text-white">Popular Travel Routes</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2032,6 +2458,361 @@ export default function AdminPage() {
                   <p className="text-slate-400 text-[10px]">{r.approxDuration} &bull; {r.popularFor}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: CUSTOMER DIRECTORY & LOYALTY */}
+        {activeTab === "customers" && (hasAccess("customers") || currentUser?.role === "super_admin") && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
+                  <Users className="text-amber-400" size={24} /> Customer Directory &amp; Rider Roster
+                </h2>
+                <p className="text-xs text-slate-400">View registered riders, trip frequencies, total expenditures, and rider status.</p>
+              </div>
+              <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-2xl">
+                <span className="text-[10px] uppercase font-bold text-slate-400">Total Unique Riders:</span>
+                <span className="font-serif text-amber-400 font-bold text-sm">{regularCustomers.length}</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+              {regularCustomers.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-xs">No customer directory records yet. Bookings made will auto-populate customer profiles here.</div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {regularCustomers.map((cust) => (
+                    <div key={cust.phone} className="bg-slate-950 border border-slate-800 p-5 rounded-2xl space-y-3 hover:border-amber-500/40 transition-colors">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className="font-serif font-bold text-base text-white block">{cust.name}</span>
+                          <span className="font-mono text-xs text-amber-400">{cust.phone}</span>
+                        </div>
+                        {cust.count > 1 ? (
+                          <span className="text-[9px] uppercase font-bold bg-amber-500 text-slate-950 px-2.5 py-0.5 rounded-full shadow">
+                            ★ VIP Regular ({cust.count} Rides)
+                          </span>
+                        ) : (
+                          <span className="text-[9px] uppercase font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">
+                            New Rider (1 Ride)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex justify-between text-xs pt-3 border-t border-slate-800/80 text-slate-400">
+                        <span>Total Trips Booked:</span>
+                        <span className="font-bold text-amber-300">{cust.count} Trips</span>
+                      </div>
+
+                      <div className="flex justify-between text-xs text-slate-400">
+                        <span>Total Expenditure:</span>
+                        <span className="font-serif font-bold text-white text-sm">₹{cust.totalSpent.toLocaleString()}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2 border-t border-slate-800/60">
+                        <a
+                          href={`tel:${cust.phone}`}
+                          className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-center py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1"
+                        >
+                          <PhoneCall size={12} className="text-amber-400" /> Call Rider
+                        </a>
+                        <a
+                          href={`https://wa.me/91${cust.phone.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(cust.name)},%20this%20is%20Aurelle%20Cabs%20Support...`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-center py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1"
+                        >
+                          <MessageSquare size={12} /> WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: SUPPORT CHAT & CUSTOMER DESK */}
+        {activeTab === "support" && (hasAccess("support") || currentUser?.role === "super_admin") && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
+                  <Headphones className="text-amber-400" size={24} /> Customer Support Chat Desk
+                </h2>
+                <p className="text-xs text-slate-400">Live conversation desk to communicate with riders and resolve help tickets.</p>
+              </div>
+              <button
+                onClick={fetchAllData}
+                className="text-xs font-bold text-amber-400 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl flex items-center gap-2 shrink-0 cursor-pointer"
+              >
+                <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh Chat Tickets
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[500px]">
+              {/* Ticket List Column */}
+              <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <h3 className="font-serif font-bold text-sm text-white border-b border-slate-800 pb-2 flex items-center justify-between">
+                    <span>Help Tickets ({supportTickets.length})</span>
+                    <span className="text-[10px] text-amber-400 uppercase font-bold">{supportTickets.filter(t => t.status === "Open").length} Open</span>
+                  </h3>
+
+                  {supportTickets.length === 0 ? (
+                    <div className="text-center py-12 text-slate-500 text-xs">No support tickets submitted yet.</div>
+                  ) : (
+                    <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                      {supportTickets.map((t) => (
+                        <div
+                          key={t.ticketId || t._id}
+                          onClick={() => setActiveTicket(t)}
+                          className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                            (activeTicket?.ticketId === t.ticketId || activeTicket?._id === t._id)
+                              ? "bg-slate-800 border-amber-500/60 shadow-md"
+                              : "bg-slate-950/70 border-slate-800 hover:border-slate-700"
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-1">
+                            <span className="font-mono text-xs font-bold text-amber-400">{t.ticketId}</span>
+                            <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border ${
+                              t.status === "Open" ? "bg-amber-500/20 text-amber-300 border-amber-500/40" :
+                              t.status === "In Progress" ? "bg-blue-500/20 text-blue-300 border-blue-500/40" :
+                              "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                            }`}>
+                              {t.status}
+                            </span>
+                          </div>
+                          <h4 className="font-semibold text-xs text-white line-clamp-1">{t.subject}</h4>
+                          <div className="flex justify-between text-[10px] text-slate-400 mt-2">
+                            <span>👤 {t.customerName} ({t.customerPhone})</span>
+                            <span className="font-mono">{t.bookingId ? `Ref: ${t.bookingId}` : ""}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Conversation Area Column */}
+              <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-3xl p-5 flex flex-col justify-between">
+                {activeTicket ? (
+                  <div className="flex flex-col h-full justify-between space-y-4">
+                    {/* Header */}
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-amber-400">{activeTicket.ticketId}</span>
+                          <h3 className="font-serif font-bold text-white text-base">{activeTicket.subject}</h3>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Rider: {activeTicket.customerName} &bull; {activeTicket.customerPhone}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={activeTicket.status}
+                          onChange={(e) => handleUpdateTicketStatus(activeTicket.ticketId, e.target.value)}
+                          className="bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-amber-400 font-bold outline-none"
+                        >
+                          <option value="Open">Open</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="Resolved">Resolved</option>
+                          <option value="Closed">Closed</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Messages Area */}
+                    <div className="flex-1 min-h-[260px] max-h-[320px] overflow-y-auto space-y-3 p-3 bg-slate-950/60 rounded-2xl border border-slate-800/80">
+                      {(activeTicket.messages || []).map((msg: any, idx: number) => {
+                        const isAdmin = msg.sender === "admin";
+                        return (
+                          <div key={idx} className={`flex flex-col ${isAdmin ? "items-end" : "items-start"}`}>
+                            <div className="text-[9px] text-slate-500 mb-0.5 px-1 font-mono">
+                              {msg.senderName} &bull; {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                            </div>
+                            <div className={`p-3 rounded-2xl max-w-[85%] text-xs ${
+                              isAdmin ? "bg-amber-500 text-slate-950 font-medium rounded-tr-none" : "bg-slate-800 text-slate-100 rounded-tl-none border border-slate-700"
+                            }`}>
+                              {msg.text}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Chat Reply Form */}
+                    <div className="flex gap-2 pt-2">
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && handleSendSupportMessage(activeTicket.ticketId)}
+                        placeholder="Type reply to customer..."
+                        className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white outline-none focus:border-amber-500"
+                      />
+                      <button
+                        onClick={() => handleSendSupportMessage(activeTicket.ticketId)}
+                        className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                      >
+                        <Send size={14} /> Reply
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 py-20 space-y-2">
+                    <MessageSquare size={36} className="text-slate-700" />
+                    <p className="text-xs font-semibold">Select a customer ticket on the left to view the live conversation.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: BLOG & SEO MANAGER */}
+        {activeTab === "blogs" && (hasAccess("blogs") || currentUser?.role === "super_admin") && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
+                  <BookOpen className="text-amber-400" size={24} /> Blog &amp; Travel SEO Knowledge Base
+                </h2>
+                <p className="text-xs text-slate-400">Publish outstation travel guides, highway tips, and district SEO articles.</p>
+              </div>
+              <button
+                onClick={() =>
+                  setEditingBlog({
+                    title: "",
+                    slug: "",
+                    excerpt: "",
+                    content: "",
+                    category: "Highway Travel",
+                    coverImage: "https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?auto=format&fit=crop&w=800&q=80",
+                    author: "Aurelle Editorial",
+                    readTime: "5 min read",
+                    isPublished: true,
+                    tags: ["Outstation Cabs", "Tamil Nadu Highways"],
+                    seoKeywords: ["Tamil Nadu Cabs", "One Way Cab"],
+                  })
+                }
+                className="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md shrink-0 cursor-pointer"
+              >
+                <Plus size={16} /> Publish New Blog Article
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {blogsList.map((blog) => (
+                <div key={blog.slug || blog._id} className="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl flex flex-col justify-between">
+                  <div className="space-y-3">
+                    <div className="h-40 w-full rounded-2xl overflow-hidden bg-slate-950 relative border border-slate-800">
+                      <img src={blog.coverImage} alt={blog.title} className="w-full h-full object-cover" />
+                      <span className="absolute top-2 left-2 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-xl text-[9px] font-bold text-amber-400 border border-amber-500/30">
+                        {blog.category}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-serif font-bold text-base text-white line-clamp-2">{blog.title}</h3>
+                      <p className="text-xs text-slate-400 line-clamp-2 mt-1">{blog.excerpt}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between items-center pt-3 border-t border-slate-800 text-xs">
+                    <span className="text-[10px] text-slate-500">{blog.readTime || "4 min read"}</span>
+                    <button
+                      onClick={() => setEditingBlog(blog)}
+                      className="bg-slate-800 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-700 cursor-pointer"
+                    >
+                      Edit Post
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB: CMS & LEGAL */}
+        {activeTab === "cms" && (hasAccess("cms") || currentUser?.role === "super_admin") && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
+                  <FileText className="text-amber-400" size={24} /> CMS &amp; Legal Policy Content Manager
+                </h2>
+                <p className="text-xs text-slate-400">Manage FAQs, Privacy Policy, and Terms &amp; Conditions displayed on the rider website.</p>
+              </div>
+              <button
+                onClick={() =>
+                  setEditingCmsItem({
+                    type: cmsActiveTab,
+                    title: "",
+                    content: "",
+                    category: "General",
+                    sortOrder: cmsItems.length + 1,
+                  })
+                }
+                className="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md shrink-0 cursor-pointer"
+              >
+                <Plus size={16} /> Add CMS Entry
+              </button>
+            </div>
+
+            {/* Sub-tab Filter */}
+            <div className="flex gap-2 border-b border-slate-800 pb-3">
+              {(["faq", "privacy_policy", "terms_conditions"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setCmsActiveTab(t)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all cursor-pointer ${
+                    cmsActiveTab === t
+                      ? "bg-amber-500 text-slate-950 shadow-md"
+                      : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+                  }`}
+                >
+                  {t === "faq" ? "❓ FAQs" : t === "privacy_policy" ? "🔒 Privacy Policy" : "📜 Terms & Conditions"}
+                </button>
+              ))}
+            </div>
+
+            {/* CMS Entries List */}
+            <div className="space-y-4">
+              {cmsItems.filter(i => i.type === cmsActiveTab).length === 0 ? (
+                <div className="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center text-slate-500 text-xs">
+                  No CMS content entries found for this category. Click &quot;Add CMS Entry&quot; above to add one.
+                </div>
+              ) : (
+                cmsItems.filter(i => i.type === cmsActiveTab).map((item) => (
+                  <div key={item._id || item.id} className="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-2 flex justify-between items-start">
+                    <div className="space-y-1 max-w-3xl">
+                      <span className="text-[10px] uppercase font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                        {item.category || item.type}
+                      </span>
+                      <h3 className="font-serif font-bold text-base text-white">{item.title}</h3>
+                      <p className="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">{item.content}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => setEditingCmsItem(item)}
+                        className="bg-slate-800 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-700 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteCmsItem(item._id || item.id)}
+                        className="bg-red-500/10 text-red-400 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-red-500/20 cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -2369,6 +3150,7 @@ export default function AdminPage() {
           </div>
         )}
 
+        </main>
       </div>
 
       {/* FULL BOOKING EDIT MODAL */}
@@ -2838,6 +3620,379 @@ export default function AdminPage() {
               )}
             </form>
           </div>
+        </div>
+      )}
+
+      {/* BLOG EDITOR MODAL */}
+      {editingBlog !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+          <form onSubmit={handleSaveBlog} className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-3xl w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <h3 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                <BookOpen size={20} className="text-amber-400" />
+                {editingBlog._id ? "Edit Blog Article" : "Publish New Blog Article"}
+              </h3>
+              <button type="button" onClick={() => setEditingBlog(null)} className="text-slate-400 hover:text-white p-1">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Article Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingBlog.title || ""}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, title: e.target.value })}
+                  placeholder="e.g. Essential Highway Tips for Highway Travel"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Category *</label>
+                <select
+                  value={editingBlog.category || "Highway Travel"}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, category: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                >
+                  <option value="Highway Travel">Highway Travel</option>
+                  <option value="District Guides">District Guides</option>
+                  <option value="Temple Tours">Temple Tours</option>
+                  <option value="Hill Station Rides">Hill Station Rides</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Article Excerpt (Summary) *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={editingBlog.excerpt || ""}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, excerpt: e.target.value })}
+                  placeholder="Short engaging summary for blog listing preview..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 resize-none"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Full Article Content *</label>
+                <textarea
+                  required
+                  rows={6}
+                  value={editingBlog.content || ""}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, content: e.target.value })}
+                  placeholder="Full content of the blog post..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 resize-none font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Cover Image URL</label>
+                <input
+                  type="text"
+                  value={editingBlog.coverImage || ""}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, coverImage: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Author Name</label>
+                <input
+                  type="text"
+                  value={editingBlog.author || "Aurelle Editorial"}
+                  onChange={(e) => setEditingBlog({ ...editingBlog, author: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingBlog(null)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs text-slate-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
+              >
+                <Save size={15} /> Save Blog Post
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* CMS ITEM EDITOR MODAL */}
+      {editingCmsItem !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+          <form onSubmit={handleSaveCmsItem} className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <h3 className="font-serif text-xl font-bold text-white flex items-center gap-2">
+                <FileText size={20} className="text-amber-400" />
+                {editingCmsItem._id || editingCmsItem.id ? "Edit CMS Policy Entry" : "Add New CMS Content Entry"}
+              </h3>
+              <button type="button" onClick={() => setEditingCmsItem(null)} className="text-slate-400 hover:text-white p-1">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Content Type *</label>
+                  <select
+                    value={editingCmsItem.type || "faq"}
+                    onChange={(e) => setEditingCmsItem({ ...editingCmsItem, type: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-amber-400 font-bold outline-none focus:border-amber-500"
+                  >
+                    <option value="faq">FAQ</option>
+                    <option value="privacy_policy">Privacy Policy</option>
+                    <option value="terms_conditions">Terms &amp; Conditions</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Category / Topic Tag</label>
+                  <input
+                    type="text"
+                    value={editingCmsItem.category || "General"}
+                    onChange={(e) => setEditingCmsItem({ ...editingCmsItem, category: e.target.value })}
+                    placeholder="e.g. Payments, Cancellations"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Title / Question *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingCmsItem.title || ""}
+                  onChange={(e) => setEditingCmsItem({ ...editingCmsItem, title: e.target.value })}
+                  placeholder="Title or FAQ Question..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Full Content / Policy Text *</label>
+                <textarea
+                  required
+                  rows={6}
+                  value={editingCmsItem.content || ""}
+                  onChange={(e) => setEditingCmsItem({ ...editingCmsItem, content: e.target.value })}
+                  placeholder="Detailed policy text or answer content..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500 resize-none font-sans"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditingCmsItem(null)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs text-slate-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
+              >
+                <Save size={15} /> Save CMS Entry
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ADMIN PROFILE & ACCOUNT SETTINGS MODAL */}
+      {showProfileModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+          <form onSubmit={handleSaveProfile} className="bg-slate-900 border border-amber-500/40 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl relative max-h-[92vh] overflow-y-auto font-sans">
+            
+            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
+                  <User size={20} className="text-amber-400" /> Admin Profile Settings
+                </h3>
+                <p className="text-[11px] text-slate-400">Update your administrator name, photo, date of birth, gender, and security password.</p>
+              </div>
+              <button type="button" onClick={() => setShowProfileModal(false)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Profile Photo Header Upload */}
+            <div className="flex items-center gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              <div className="relative group shrink-0">
+                {profileForm.profilePhoto ? (
+                  <img
+                    src={profileForm.profilePhoto}
+                    alt=""
+                    className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-500/40 shadow-lg"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-extrabold flex items-center justify-center text-xl shadow-lg">
+                    {profileForm.name ? profileForm.name.charAt(0).toUpperCase() : "A"}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <span className="text-xs font-bold text-white block">Profile Picture</span>
+                <label className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                  <Upload size={13} /> Change Avatar Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleFileUpload(e, (base64) =>
+                        setProfileForm((prev: any) => ({ ...prev, profilePhoto: base64 }))
+                      )
+                    }
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Editable Fields: Name, DOB, Gender */}
+            <div className="space-y-3">
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  value={profileForm.name || ""}
+                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                  placeholder="Admin Name"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-amber-500 font-bold"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Date of Birth (DOB) *</label>
+                  <input
+                    type="date"
+                    value={profileForm.dob || ""}
+                    onChange={(e) => setProfileForm({ ...profileForm, dob: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-amber-500 font-mono"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Gender *</label>
+                  <select
+                    value={profileForm.gender || "Male"}
+                    onChange={(e) => setProfileForm({ ...profileForm, gender: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-amber-500 font-semibold"
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* NON-EDITABLE / LOCKED FIELDS: Email & Phone Number */}
+            <div className="space-y-3 pt-3 border-t border-slate-800/80">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Lock size={12} /> System Security Locked Credentials (Non-Editable)
+              </span>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-[10px] uppercase font-bold text-slate-400">Admin Email</label>
+                    <span className="text-[8px] bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded font-mono font-bold">Locked</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={profileForm.email || ""}
+                      disabled
+                      className="w-full bg-slate-950/80 border border-slate-800/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-400 font-mono outline-none cursor-not-allowed opacity-75"
+                    />
+                    <Lock size={12} className="absolute right-3 top-3 text-slate-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-[10px] uppercase font-bold text-slate-400">Phone Number</label>
+                    <span className="text-[8px] bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded font-mono font-bold">Locked</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={profileForm.phone || ""}
+                      disabled
+                      className="w-full bg-slate-950/80 border border-slate-800/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-400 font-mono outline-none cursor-not-allowed opacity-75"
+                    />
+                    <Lock size={12} className="absolute right-3 top-3 text-slate-500" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Change Password Section */}
+            <div className="space-y-3 pt-3 border-t border-slate-800/80">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Key size={12} /> Change Admin Password (Optional)
+              </span>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">New Password</label>
+                  <input
+                    type="password"
+                    value={profileForm.newPassword || ""}
+                    onChange={(e) => setProfileForm({ ...profileForm, newPassword: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-amber-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Confirm Password</label>
+                  <input
+                    type="password"
+                    value={profileForm.confirmPassword || ""}
+                    onChange={(e) => setProfileForm({ ...profileForm, confirmPassword: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none focus:border-amber-500 font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-700 text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
+              >
+                <Save size={15} /> Save Profile Details
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

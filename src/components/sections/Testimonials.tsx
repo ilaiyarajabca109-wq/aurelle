@@ -76,14 +76,11 @@ export const Testimonials: React.FC = () => {
     <section
       ref={revealRef}
       id="testimonials"
-      className="relative w-full py-24 md:py-36 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
+      className="relative w-full py-12 md:py-16 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12">
         {/* Header */}
-        <div className="mb-16 text-center max-w-xl mx-auto space-y-4">
-          <span className="silk-item inline-block text-[10px] font-sans font-bold uppercase tracking-[0.3em] text-[#856404] bg-[#FAF3E0] px-3.5 py-1 rounded-full border border-[#D4AF37]/30">
-            Tamil Nadu Rider Reviews
-          </span>
+        <div className="mb-8 md:mb-10 text-center max-w-xl mx-auto space-y-4">
           <h2 className="silk-item font-serif text-4xl md:text-5xl tracking-tight font-semibold text-[#111827]">
             Trusted Across All 38 Districts
           </h2>

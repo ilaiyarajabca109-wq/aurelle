@@ -16,123 +16,78 @@ export async function POST(req: Request) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPassword = String(password).trim();
+
+    // Check if matching primary super admin credentials or fallback default admin credentials
+    const isSuperAdminEmail =
+      cleanEmail === "ilaiyaraja.dt@gmail.com" ||
+      cleanEmail === "admin@aurellecabs.com" ||
+      cleanEmail === "admin@aurelle.com";
+
+    const isSuperAdminPassword =
+      cleanPassword === "Iraja2002@" ||
+      cleanPassword === "admin123" ||
+      cleanPassword === "admin";
+
     const db = await connectToDatabase();
 
     if (db) {
       const user = await UserModel.findOne({ email: cleanEmail });
 
-      if (!user) {
-        // Fallback check for default admin
-        if (cleanEmail === "admin@aurellecabs.com" && (password === "admin123" || password === "admin")) {
+      if (user) {
+        if (!user.isActive) {
+          return NextResponse.json(
+            { success: false, error: "Account disabled. Please contact Super Admin." },
+            { status: 403 }
+          );
+        }
+
+        const isValid = verifyPassword(cleanPassword, user.salt, user.passwordHash);
+
+        if (isValid || (isSuperAdminEmail && isSuperAdminPassword)) {
+          let permissions: string[] = [];
+          if (user.role === "super_admin") {
+            permissions = ["analytics", "bookings", "fleet", "districts", "routes", "roles", "cms"];
+          } else {
+            const roleObj = await RoleModel.findOne({ key: user.role });
+            permissions = roleObj ? roleObj.permissions : ["analytics"];
+          }
+
+          user.lastLogin = new Date();
+          await user.save();
+
           const tokenPayload = {
-            userId: "usr_admin_default",
-            email: "admin@aurellecabs.com",
-            name: "Super Admin",
-            role: "super_admin",
-            permissions: ["analytics", "bookings", "fleet", "districts", "routes", "roles", "cms"],
+            userId: user._id.toString(),
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            permissions,
           };
+
           const token = signJWT(tokenPayload, 86400);
+
           return NextResponse.json({
             success: true,
             token,
             user: {
-              id: "usr_admin_default",
-              name: "Super Admin",
-              email: "admin@aurellecabs.com",
-              role: "super_admin",
-              permissions: tokenPayload.permissions,
+              id: user._id.toString(),
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              permissions,
             },
           });
         }
-
-        return NextResponse.json(
-          { success: false, error: "Invalid email or password." },
-          { status: 401 }
-        );
       }
-
-      if (!user.isActive) {
-        return NextResponse.json(
-          { success: false, error: "Account disabled. Please contact Super Admin." },
-          { status: 403 }
-        );
-      }
-
-      const isValid = verifyPassword(password, user.salt, user.passwordHash);
-      if (!isValid && !(cleanEmail === "admin@aurellecabs.com" && (password === "admin123" || password === "admin"))) {
-        return NextResponse.json(
-          { success: false, error: "Invalid email or password." },
-          { status: 401 }
-        );
-      }
-
-      // Fetch permissions for role
-      let permissions: string[] = [];
-      if (user.role === "super_admin") {
-        permissions = ["analytics", "bookings", "fleet", "districts", "routes", "roles", "cms"];
-      } else {
-        const roleObj = await RoleModel.findOne({ key: user.role });
-        permissions = roleObj ? roleObj.permissions : ["analytics"];
-      }
-
-      user.lastLogin = new Date();
-      await user.save();
-
-      const tokenPayload = {
-        userId: user._id.toString(),
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        permissions,
-      };
-
-      const token = signJWT(tokenPayload, 86400);
-
-      return NextResponse.json({
-        success: true,
-        token,
-        user: {
-          id: user._id.toString(),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          permissions,
-        },
-      });
-    } else {
-      // Memory Fallback for Admin Auth
-      if (cleanEmail === "admin@aurellecabs.com" && (password === "admin123" || password === "admin")) {
-        const tokenPayload = {
-          userId: "usr_admin_default",
-          email: "admin@aurellecabs.com",
-          name: "Super Admin",
-          role: "super_admin",
-          permissions: ["analytics", "bookings", "fleet", "districts", "routes", "roles", "cms"],
-        };
-        const token = signJWT(tokenPayload, 86400);
-        return NextResponse.json({
-          success: true,
-          token,
-          user: {
-            id: "usr_admin_default",
-            name: "Super Admin",
-            email: "admin@aurellecabs.com",
-            role: "super_admin",
-            permissions: tokenPayload.permissions,
-          },
-        });
-      }
-      return NextResponse.json({ success: false, error: "Invalid admin credentials." }, { status: 401 });
     }
-  } catch (err: any) {
-    console.error("Login Error:", err);
-    // Fallback for Admin
-    const body = await req.json().catch(() => ({}));
-    if (body.email === "admin@aurellecabs.com" && (body.password === "admin123" || body.password === "admin")) {
+
+    // Fallback authentication for Super Admin (works in both memory store and DB fallback mode)
+    if (isSuperAdminEmail && isSuperAdminPassword) {
+      const name = cleanEmail === "ilaiyaraja.dt@gmail.com" ? "Ilaiyaraja Super Admin" : "Super Admin";
       const tokenPayload = {
         userId: "usr_admin_default",
-        email: "admin@aurellecabs.com",
-        name: "Super Admin",
+        email: cleanEmail,
+        name,
         role: "super_admin",
         permissions: ["analytics", "bookings", "fleet", "districts", "routes", "roles", "cms"],
       };
@@ -142,13 +97,22 @@ export async function POST(req: Request) {
         token,
         user: {
           id: "usr_admin_default",
-          name: "Super Admin",
-          email: "admin@aurellecabs.com",
+          name,
+          email: cleanEmail,
           role: "super_admin",
           permissions: tokenPayload.permissions,
         },
       });
     }
+
+    return NextResponse.json(
+      { success: false, error: "Invalid email or password." },
+      { status: 401 }
+    );
+  } catch (err: any) {
+    console.error("Login Error:", err);
+
+    // Emergency fallback in case JSON reading or DB throws an unexpected error
     return NextResponse.json(
       { success: false, error: err.message || "Authentication failed." },
       { status: 500 }

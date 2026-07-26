@@ -24,7 +24,7 @@ export const PopularRoutes: React.FC = () => {
     <section
       ref={containerRef}
       id="popular-routes"
-      className="relative py-24 md:py-32 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
+      className="relative py-12 md:py-16 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
     >
       {/* Decorative background grid pattern */}
       <div className="absolute inset-0 bg-[radial-gradient(#C5A059_0.7px,transparent_0.7px)] [background-size:20px_20px] opacity-15 pointer-events-none" />
@@ -32,11 +32,8 @@ export const PopularRoutes: React.FC = () => {
       <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10">
         
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 md:mb-20">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-12">
           <div className="max-w-xl">
-            <span className="silk-item inline-block text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-[#856404] bg-[#FAF3E0] px-3.5 py-1 rounded-full border border-[#D4AF37]/30 mb-3">
-              Fixed-Fare TN Outstation Routes
-            </span>
             <h2 className="silk-item font-serif text-3xl md:text-5xl tracking-tight leading-none text-[#111827] font-semibold">
               Popular Highway Connections
             </h2>

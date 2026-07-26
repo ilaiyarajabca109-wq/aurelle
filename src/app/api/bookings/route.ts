@@ -4,17 +4,97 @@ import { connectToDatabase } from "@/lib/db";
 import { BookingModel } from "@/lib/models";
 import { memoryStore } from "@/lib/memoryStore";
 
+export const dynamic = "force-dynamic";
+
+const DEFAULT_BOOKINGS = [
+  {
+    bookingId: "BK-8901",
+    customerName: "Ramesh Kumar",
+    phone: "+91 98401 22334",
+    email: "ramesh.k@gmail.com",
+    address: "Anna Nagar, Chennai",
+    tripType: "one-way",
+    pickupCity: "Chennai",
+    dropCity: "Madurai",
+    pickupDate: new Date().toISOString().split("T")[0],
+    pickupTime: "10:30",
+    vehicleId: "sedan",
+    vehicleName: "Executive Sedan (Dzire / Etios)",
+    estimatedDistanceKm: 460,
+    totalFare: 6840,
+    status: "Confirmed",
+    driverName: "S. Murugan",
+    driverPhone: "+91 94431 55667",
+    cabNumber: "TN 01 AB 1234",
+    adminNotes: "Customer requested GST bill",
+    createdAt: new Date(Date.now() - 3600000 * 2),
+  },
+  {
+    bookingId: "BK-8902",
+    customerName: "Priya Sundaram",
+    phone: "+91 97910 88776",
+    email: "priya.s@gmail.com",
+    address: "RS Puram, Coimbatore",
+    tripType: "one-way",
+    pickupCity: "Coimbatore",
+    dropCity: "Ooty",
+    pickupDate: new Date(Date.now() + 86400000).toISOString().split("T")[0],
+    pickupTime: "07:00",
+    vehicleId: "suv",
+    vehicleName: "Premium SUV (Ertiga / Carens)",
+    estimatedDistanceKm: 90,
+    totalFare: 2020,
+    status: "Pending",
+    adminNotes: "Awaiting driver assignment",
+    createdAt: new Date(Date.now() - 3600000 * 1),
+  },
+  {
+    bookingId: "BK-8903",
+    customerName: "Karthik Raja",
+    phone: "+91 98412 33445",
+    email: "karthik.r@yahoo.com",
+    address: "KK Nagar, Trichy",
+    tripType: "round-trip",
+    pickupCity: "Tiruchirappalli",
+    dropCity: "Thanjavur",
+    pickupDate: new Date().toISOString().split("T")[0],
+    pickupTime: "14:00",
+    vehicleId: "innova",
+    vehicleName: "Luxury Innova Crysta",
+    estimatedDistanceKm: 120,
+    totalFare: 3280,
+    status: "Completed",
+    driverName: "V. Vijay",
+    driverPhone: "+91 94862 11223",
+    cabNumber: "TN 45 CZ 9988",
+    adminNotes: "Completed safely",
+    createdAt: new Date(Date.now() - 3600000 * 24),
+  },
+];
+
 export async function GET() {
   try {
     const db = await connectToDatabase();
     if (db) {
-      const bookings = await BookingModel.find().sort({ createdAt: -1 }).lean();
-      return NextResponse.json({ success: true, data: bookings });
-    } else {
-      return NextResponse.json({ success: true, data: memoryStore.bookings });
+      let bookings = await BookingModel.find().sort({ createdAt: -1 }).lean();
+      if (Array.isArray(bookings) && bookings.length > 0) {
+        return NextResponse.json({ success: true, data: bookings });
+      }
+
+      try {
+        await BookingModel.create(DEFAULT_BOOKINGS);
+        bookings = await BookingModel.find().sort({ createdAt: -1 }).lean();
+        if (Array.isArray(bookings) && bookings.length > 0) {
+          return NextResponse.json({ success: true, data: bookings });
+        }
+      } catch (e) {
+        console.warn("Booking seed error:", e);
+      }
     }
+
+    return NextResponse.json({ success: true, data: DEFAULT_BOOKINGS });
   } catch (err: any) {
-    return NextResponse.json({ success: true, data: memoryStore.bookings });
+    return NextResponse.json({ success: true, data: DEFAULT_BOOKINGS });
   }
 }
 

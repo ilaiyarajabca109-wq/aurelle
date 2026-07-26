@@ -32,15 +32,12 @@ export const BookingWorkflow: React.FC = () => {
     <section
       ref={containerRef}
       id="booking-workflow"
-      className="relative py-24 md:py-32 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
+      className="relative py-12 md:py-16 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10">
         
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-          <span className="silk-item inline-block text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-[#856404] bg-[#FAF3E0] px-3.5 py-1 rounded-full border border-[#D4AF37]/30 mb-3">
-            Simple 3-Step Booking
-          </span>
+        <div className="text-center max-w-2xl mx-auto mb-8 md:mb-12">
           <h2 className="silk-item font-serif text-3xl md:text-5xl tracking-tight leading-none text-[#111827] font-semibold">
             How Aurelle Works
           </h2>

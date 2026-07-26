@@ -64,21 +64,14 @@ export const TamilNaduDistricts: React.FC = () => {
     <section
       ref={containerRef}
       id="tamil-nadu-districts"
-      className="relative py-24 md:py-32 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/25"
+      className="relative py-12 md:py-16 bg-[#FAFAF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/25"
     >
       {/* Subtle background luxury pattern */}
       <div className="absolute inset-0 bg-[radial-gradient(#C5A059_0.75px,transparent_0.75px)] [background-size:24px_24px] opacity-15 pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10 space-y-12">
+      <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10 space-y-8">
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto">
-          <div className="silk-item inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FAF3E0] border border-[#D4AF37]/40 mb-4 shadow-sm">
-            <Sparkles size={14} className="text-[#B8860B]" />
-            <span className="text-[10px] font-sans font-bold uppercase tracking-[0.2em] text-[#856404]">
-              38 Districts &bull; Travel Blogs &amp; Iconic Temple Landmarks
-            </span>
-          </div>
-
           <h2 className="silk-item font-serif text-3xl md:text-5xl lg:text-6xl tracking-tight text-[#111827] mb-4 font-semibold">
             All 38 Districts <span className="text-[#B8860B] italic">&amp; Popular Landmarks.</span>
           </h2>
