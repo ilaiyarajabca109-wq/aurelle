@@ -3,25 +3,80 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #FAFAF9;     /* Warm Ivory White */
+  --foreground: #111827;     /* Obsidian Dark */
+  --accent: #B8860B;         /* Metallic Warm Gold */
+  --accent-light: #FAF3E0;   /* Soft Champagne Gold */
+  --accent-rgb: 184, 134, 11;
+  --card-bg: #FFFFFF;
 }
 
 body {
   color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--background);
+  overflow-x: hidden;
+  transition: background-color 0.5s ease;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
 }
 
+/* Custom Gold Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FAFAF9;
+}
+::-webkit-scrollbar-thumb {
+  background: #C5A059;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9A7B31;
+}
+
+/* Hide scrollbar utility */
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
+  .no-scrollbar {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+}
+
+/* Ken-Burns Parallax Zoom */
+.ken-burns-container {
+  overflow: hidden;
+  position: relative;
+}
+
+.ken-burns-image {
+  transform: scale(1.15);
+  transition: transform 0.5s ease-out;
+  will-change: transform;
+}
+
+/* Metallic Gold Text Gradient */
+.gold-gradient-text {
+  background: linear-gradient(135deg, #B8860B 0%, #D4AF37 50%, #9A7B31 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Gold border glow */
+.gold-border-glow {
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  box-shadow: 0 10px 30px -10px rgba(212, 175, 55, 0.15);
+}
+
+/* Selection */
+::selection {
+  background-color: #D4AF37;
+  color: #FFFFFF;
+}
+
+/* Utilities for GSAP pinning */
+.pin-spacer {
+  background-color: transparent !important;
 }

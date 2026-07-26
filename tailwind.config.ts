@@ -9,8 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
+        ivory: "#FAF7F2",
+        blush: "#F3E6E0",
+        espresso: "#1C1512",
+        champagne: "#C9A24B",
+        accent: "var(--accent, #C9A24B)",
+      },
+      fontFamily: {
+        serif: ["var(--font-serif)", "serif"],
+        sans: ["var(--font-sans)", "sans-serif"],
       },
     },
   },
