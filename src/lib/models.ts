@@ -231,6 +231,7 @@ export interface IUser extends Document {
   salt: string;
   role: string;
   dob?: string;
+  gender?: string;
   phone?: string;
   address?: string;
   profilePhoto?: string;
@@ -248,6 +249,7 @@ const UserSchema = new Schema<IUser>(
     salt: { type: String, required: true },
     role: { type: String, required: true, default: "customer" },
     dob: { type: String, default: "" },
+    gender: { type: String, default: "Male" },
     phone: { type: String, default: "" },
     address: { type: String, default: "" },
     profilePhoto: { type: String, default: "" },

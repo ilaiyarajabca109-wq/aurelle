@@ -42,18 +42,11 @@ export const FAQSection: React.FC = () => {
   });
 
   return (
-    <section id="faq-section" className="relative py-24 bg-[#FAF9F6] text-[#111827] overflow-hidden border-t border-[#D4AF37]/30">
-      <div className="max-w-5xl mx-auto px-6 md:px-12 relative z-10 space-y-12">
+    <section id="faq-section" className="relative py-12 md:py-16 bg-[#FAF9F6] text-[#111827] overflow-hidden border-t border-[#D4AF37]/30">
+      <div className="max-w-5xl mx-auto px-6 md:px-12 relative z-10 space-y-8">
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FAF3E0] border border-[#D4AF37]/40 shadow-sm">
-            <HelpCircle size={14} className="text-[#B8860B]" />
-            <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#856404]">
-              Frequently Asked Questions &amp; Support
-            </span>
-          </div>
-
           <h2 className="font-serif text-3xl md:text-5xl font-bold tracking-tight text-[#111827]">
             Got Questions? <span className="text-[#B8860B] italic">We Have Answers.</span>
           </h2>

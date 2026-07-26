@@ -3,15 +3,10 @@
 import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MapPin, Calendar, Clock, ArrowRightLeft, Shield, Sparkles, Navigation, Car } from "lucide-react";
 import { useBooking } from "@/context/BookingContext";
 import { useCustomerAuth } from "@/context/CustomerAuthContext";
 import { CITIES, FLEET } from "@/data/fleet";
-
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
-}
 
 export const Hero: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,11 +33,8 @@ export const Hero: React.FC = () => {
   const { isAuthenticated, openAuthForBooking } = useCustomerAuth();
 
   useEffect(() => {
-    const container = containerRef.current;
-    const imageWrapper = imageWrapperRef.current;
     const content = contentRef.current;
-
-    if (!container || !imageWrapper || !content) return;
+    if (!content) return;
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReducedMotion) return;
@@ -59,31 +51,7 @@ export const Hero: React.FC = () => {
         ease: "power3.out",
         stagger: 0.12,
       });
-
-      const scrollTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: container,
-          start: "top top",
-          end: "bottom top",
-          scrub: 1.2,
-          pin: true,
-          invalidateOnRefresh: true,
-        },
-      });
-
-      scrollTl
-        .to(imageWrapper, {
-          width: "94%",
-          height: "82vh",
-          borderRadius: "32px",
-          ease: "power2.inOut",
-        }, 0)
-        .to(content, {
-          y: -80,
-          opacity: 0.1,
-          ease: "power1.out",
-        }, 0);
-    }, container);
+    }, content);
 
     return () => ctx.revert();
   }, []);
@@ -111,7 +79,7 @@ export const Hero: React.FC = () => {
   return (
     <section
       ref={containerRef}
-      className="relative w-full min-h-screen overflow-hidden bg-[#FAFAF9] flex items-center justify-center pt-24 pb-16"
+      className="relative w-full min-h-screen overflow-hidden bg-[#FAFAF9] flex items-center justify-center pt-20 pb-8 md:pt-24 md:pb-10"
     >
       {/* Background Image Wrapper */}
       <div
@@ -136,11 +104,6 @@ export const Hero: React.FC = () => {
 
         {/* Left Side: Headline */}
         <div className="lg:col-span-6 text-[#111827]">
-          <div className="reveal-element inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FAF3E0] border border-[#D4AF37]/40 mb-6 shadow-sm">
-            <Sparkles size={13} className="text-[#B8860B]" />
-            <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#856404]">Exclusively Tamil Nadu &bull; All 38 Districts</span>
-          </div>
-
           <h1 className="reveal-element font-serif text-4xl md:text-6xl lg:text-7xl tracking-tight leading-[1.05] mb-6 font-semibold text-[#111827]">
             Pay Only For <br />
             <span className="text-[#B8860B] italic">One-Way Drop.</span>

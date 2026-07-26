@@ -47,18 +47,10 @@ export const FleetShowcase: React.FC = () => {
       <div className="absolute top-20 right-0 w-[400px] h-[400px] rounded-full pointer-events-none" style={{ background: `radial-gradient(circle, ${currentTier.glow} 0%, transparent 70%)`, transition: "all 0.8s ease" }} />
       <div className="absolute bottom-20 left-0 w-[300px] h-[300px] rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(184, 134, 11, 0.03) 0%, transparent 70%)" }} />
 
-      <div className="max-w-7xl mx-auto px-5 md:px-10 py-24 md:py-32 relative z-10">
+      <div className="max-w-7xl mx-auto px-5 md:px-10 py-12 md:py-16 relative z-10">
 
         {/* ─── Section Header ─── */}
-        <div className="text-center max-w-2xl mx-auto mb-16 md:mb-20">
-          <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full border border-[#E5D5B5] bg-white/80 backdrop-blur-sm mb-6" style={{ boxShadow: "0 1px 8px rgba(184, 134, 11, 0.06)" }}>
-            <div className="w-1.5 h-1.5 rounded-full bg-[#B8860B] animate-pulse" />
-            <span className="text-[10px] uppercase font-semibold tracking-[0.25em] text-[#8B7355]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
-              Curated White Fleet
-            </span>
-            <div className="w-1.5 h-1.5 rounded-full bg-[#B8860B] animate-pulse" />
-          </div>
-
+        <div className="text-center max-w-2xl mx-auto mb-8 md:mb-12">
           <h2 className="font-serif text-3xl md:text-[2.75rem] leading-[1.15] font-bold text-[#1A1A2E] tracking-tight mb-4">
             Choose Your
             <br />

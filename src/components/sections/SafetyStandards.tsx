@@ -34,15 +34,12 @@ export const SafetyStandards: React.FC = () => {
     <section
       ref={containerRef}
       id="safety-standards"
-      className="relative py-24 md:py-32 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
+      className="relative py-12 md:py-16 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10">
         
         {/* Header */}
-        <div className="max-w-2xl mb-16 md:mb-20">
-          <span className="silk-item inline-block text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-[#856404] bg-[#FAF3E0] px-3.5 py-1 rounded-full border border-[#D4AF37]/30 mb-3">
-            Zero-Compromise Highway Protection
-          </span>
+        <div className="max-w-2xl mb-8 md:mb-12">
           <h2 className="silk-item font-serif text-3xl md:text-5xl tracking-tight leading-none mb-6 text-[#111827] font-semibold">
             Tamil Nadu Highway Safety Standards
           </h2>

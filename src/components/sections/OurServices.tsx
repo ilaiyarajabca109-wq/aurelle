@@ -82,7 +82,7 @@ export function OurServices() {
   };
 
   return (
-    <section id="services" className="py-20 md:py-28 bg-[#FAFAF9] text-gray-900 relative">
+    <section id="services" className="py-12 md:py-16 bg-[#FAFAF9] text-gray-900 relative">
       
       {/* Soft Background Accents */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -90,14 +90,10 @@ export function OurServices() {
         <div className="absolute bottom-1/4 right-10 w-96 h-96 bg-[#F5E6C8] rounded-full blur-3xl opacity-50" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 relative z-10 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 relative z-10 space-y-8">
         
         {/* Section Header */}
         <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FAF3E0] text-[#B8860B] border border-[#D4AF37]/40 text-xs font-extrabold uppercase tracking-widest shadow-2xs">
-            <Sparkles size={14} className="text-[#B8860B]" /> Dynamic Mobility Packages
-          </div>
-          
           <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-[#111827]">
             Our Dedicated <span className="text-[#B8860B] italic">White Cab</span> Services
           </h2>
@@ -253,9 +249,6 @@ export function OurServices() {
         {/* Corporate & Wedding Custom Quotation Banner (Luxury White & Gold Theme) */}
         <div className="bg-gradient-to-r from-[#FAF3E0] via-white to-[#FAF3E0] border-2 border-[#E5D5B5] rounded-3xl p-8 md:p-10 shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 text-gray-900">
           <div className="space-y-2.5 text-center md:text-left max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FAF3E0] text-[#B8860B] border border-[#D4AF37]/40 text-[10px] font-extrabold uppercase tracking-wider shadow-2xs">
-              <Building2 size={12} className="text-[#B8860B]" /> B2B Contracts &amp; Custom Marriage Convoys
-            </div>
             <h3 className="font-serif text-2xl md:text-3xl font-bold text-[#111827]">
               Need a Custom Monthly Corporate Contract or Wedding Fleet?
             </h3>

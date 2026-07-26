@@ -39,7 +39,7 @@ export const WhyChooseUs: React.FC = () => {
     <section
       ref={containerRef}
       id="why-choose-us"
-      className="relative py-24 md:py-32 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
+      className="relative py-12 md:py-16 bg-[#FFFDF9] text-[#111827] overflow-hidden border-t border-[#D4AF37]/20"
     >
       {/* Subtle Gold Radial Glow */}
       <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-96 h-96 bg-[#D4AF37]/10 rounded-full filter blur-[120px] pointer-events-none" />
@@ -47,10 +47,7 @@ export const WhyChooseUs: React.FC = () => {
       <div className="max-w-7xl mx-auto px-6 md:px-12 relative z-10">
         
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 md:mb-24">
-          <span className="silk-item inline-block text-[10px] font-sans font-bold uppercase tracking-[0.25em] text-[#856404] bg-[#FAF3E0] px-3.5 py-1.5 rounded-full border border-[#D4AF37]/30 mb-4">
-            Intra-Tamil Nadu One-Way Value
-          </span>
+        <div className="text-center max-w-3xl mx-auto mb-8 md:mb-12">
           <h2 className="silk-item font-serif text-3xl md:text-5xl lg:text-6xl tracking-tight leading-none mb-6 text-[#111827] font-semibold">
             Why Pay Double for Empty District Returns?
           </h2>
@@ -152,11 +149,6 @@ export const WhyChooseUs: React.FC = () => {
 
           {/* Right Column: Key Benefits and Savings highlight */}
           <div className="silk-item lg:col-span-5 flex flex-col justify-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 mb-6 self-start">
-              <span className="text-emerald-700 font-bold"><Flame size={12} /></span>
-              <span className="text-[9px] uppercase font-bold tracking-widest text-emerald-800">Save up to {savingsPct}% per trip</span>
-            </div>
-
             <h3 className="font-serif text-2xl md:text-3xl font-semibold mb-4 text-[#111827]">
               Keep ₹{savings.toLocaleString()} in your pocket.
             </h3>
